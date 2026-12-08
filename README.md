@@ -11,6 +11,7 @@
 - 요구사항: [safe-route-docs](https://github.com/Safe-Way/safe-route-docs)의 [requirements.md](https://github.com/Safe-Way/safe-route-docs/blob/main/requirements.md) (결정 60건, 변경 이력 [CHANGELOG.md](https://github.com/Safe-Way/safe-route-docs/blob/main/CHANGELOG.md))
 - 비서 설계 문서: [docs/assistant/](docs/assistant/) (동의 문구, 도구 고르기, 시험 질문, 사용성 점검표)
 - 현장 비교 시험: [docs/field-test/](docs/field-test/2026-11-11.md) (11-11 우리 앱 vs 네이버·카카오 도보, 찾은 문제와 고칠 사람)
+- 공개 배포 준비: [docs/scaling-plan.md](docs/scaling-plan.md) (본인 확인·요청 제한, DB 개선 방안) · DB 백업: [docs/backup.md](docs/backup.md)
 
 ## 본선 발표 (조선대학교 2026 IT Festival · AI·SW 캡스톤디자인 경진대회)
 
@@ -60,7 +61,7 @@
 | 3 | 상황 판단 | 밤에는 가로등·CCTV가 많은 밝은 길, 비가 오면 지붕 있는 길과 지하 길(역 대합실·금남지하상가), 행사·공사·사고는 피함 |
 | 4 | 이유 설명 | "계단 2곳을 피해 210m 더 가요"처럼 최단 길과의 차이를 말함. 대중교통은 "정류장까지 5분, 버스 12분, 내려서 3분"처럼 구간 순서대로 |
 | 5 | 걷기와 대중교통 비교 | 걷기와 버스·지하철(저상버스 도착 포함)을 날씨·몸 상태·기록으로 비교해 하나를 추천. 들를 곳은 걷기 3곳·대중교통 1곳까지 |
-| 6 | 신고된 곳 | 앱 사진 신고·말 신고를 같은 곳(같은 종류·30m)으로 묶어 1건부터 피함. 종류별 1·7·30일 유지, 끝난 신고·사진은 매일 정리 (결정 57·59). 인도를 막은 물건 신고의 사진을 서버의 작은 분류 모델이 보고 차·오토바이라고 95% 이상 확신하면 하루 대신 3시간만 피함 (차는 금방 빠지므로, 036) |
+| 6 | 신고된 곳 | 앱 사진 신고·말 신고를 같은 곳(같은 종류·30m)으로 묶어 1건부터 피함. 종류별 1·7·30일 유지, 끝난 신고·사진은 매일 정리 (결정 57·59). 인도를 막은 물건 신고의 사진을 서버의 작은 분류 모델이 보고 차·오토바이라고 95% 이상 확신하면 하루 대신 3시간만 피하고, 비서도 "차가 길을 막고 있다는 신고"라고 말함 (차는 금방 빠지므로, 036). 4096×4096보다 큰 사진은 줄여 읽어 서버 메모리를 지킴 |
 | 7 | 보호자 위치 공유·급한 말 | 마지막 한 점만 공유하고 도착하면 링크를 닫음. "누가 따라와" 같은 말에는 112·보호자·가까운 파출소 버튼 |
 | 8 | 기억하기 | 로그인 없이 앱이 만든 무작위 번호로 모드·설정을 기억. 다닌 기록은 동의한 사람만 남기고 위치는 약 100m로 반올림 |
 
@@ -100,7 +101,9 @@ MySQL 8 (공간 인덱스) — 시설·도로망·길별 점수·신고·내 정
 ```
 
 - 감점 예: 어두움, CCTV 없음, 도움 받을 곳 멂, 계단, 큰 차도 횡단, 비포장, 신고된 곳
-- 휠체어는 감점이 아니라 **뺍니다**: 계단(경사로 없는 것), 확인된 턱, 엘리베이터 없는 육교
+- 휠체어는 감점이 아니라 **뺍니다**: 계단(경사로 없는 것), 확인된 턱, 엘리베이터 없는 육교, 인도가 없다고 확인된 골목, 등산로
+- 우회 한도 안에 다른 길이 있을 때만 빼는 길(조건부): 휠체어의 비포장·좁은 인도(폭 1.5m 미만), 노인의 계단, 모드별로 정한 행사·공사·사고 구간. 한도 안에 없으면 지나가고 "좁은 인도 약 ○m를 지납니다"처럼 알림
+- 등산로는 한도와 상관없이 피하고, 다른 길이 없을 때만 알리고 지남
 - 최단 경로보다 너무 돌지 않게 상한을 둡니다: 기본·어린이 1.3배, 노인·휠체어 1.2배
 - 비교 기준은 TMAP 도보 경로입니다 (카카오 도보 API는 제휴사 전용)
 
@@ -116,6 +119,7 @@ MySQL 8 (공간 인덱스) — 시설·도로망·길별 점수·신고·내 정
 | 외부 API | 카카오 로컬(장소), 기상청·에어코리아, ODsay(대중교통), 광주 버스 도착, TMAP 보행자(비교용) |
 | 도로망 | OpenStreetMap (광주 81,709구간) |
 | 배포 | GitHub Actions → Docker → 학교 서버 (`main` 머지 = 배포, 서버 상태 감시) |
+| 테스트 | JUnit 5, Mockito, AssertJ, MockMvc, JaCoCo(커버리지 보고서) |
 | 데이터 스크립트 | Python 3 (표준 라이브러리만) |
 
 ## 데이터
@@ -281,8 +285,12 @@ python3 scripts/refresh_data.py --roads         # OSM 도로망도 다시 받기
 ### 6. 테스트
 
 ```bash
-./mvnw test
+./mvnw test      # 테스트만
+./mvnw verify    # 테스트 + 커버리지 보고서 (target/site/jacoco/index.html)
 ```
+
+- 자동 테스트 1,078개, 시험 파일 139개 (2026-11-27 CI 기준). DB가 필요한 몇 개는 MySQL이 없으면 실패합니다.
+- 핵심 시험에는 `@DisplayName`으로 한글 문장을 달아 결과 화면에서 무엇을 확인했는지 바로 읽히고, 파일 맨 위 주석에 무엇을·어떻게·왜 시험하는지 적었습니다.
 
 ## 폴더 구조
 
@@ -293,8 +301,10 @@ src/main/java/com/saferoute/
   transit/ bus/ subway/   대중교통·버스 도착·지하철
   report/      신고와 매일 정리
   guardian/    보호자 위치 공유
+  guest/       게스트 본인 확인(토큰)·요청 수 제한 필터
   me/          내 정보·이동 기록 (동의한 사람만)
   place/ facility/ event/ situation/ weather/ air/ walk/ tmap/   장소·시설·행사·날씨·미세먼지·외부 API
+  appversion/ health/   앱 업데이트 안내·서버 상태
   appchat/     앱 화면 AI를 서버가 대신 부르는 창구
   ingest/      공공데이터를 종류별 시설 표로 옮기는 코드
 src/main/resources/
@@ -307,6 +317,8 @@ src/main/resources/
 docs/
   assistant/        비서 설계 (동의 문구, 도구 고르기, 시험 질문 41개, 사용성 점검표)
   route-weights.md  가중치 기준
+  scaling-plan.md   공개 배포 준비 (본인 확인·요청 제한·DB 개선 방안)
+  backup.md         DB 백업·복구
   erd/              ERD (전체 그림 safe_route_full_erd.png, 다시 그리기 full_erd.py)
   field-test/       현장 비교 시험 기록
   presentation/     본선 발표 영상·자료 (mp4, pdf, pptx)
@@ -317,7 +329,8 @@ data/raw/           내려받은 원본·점검 기록 (git에 올리지 않음)
 
 ## 배포와 앱 업데이트 안내
 
-- `main`에 머지하면 CI(`ci.yml`) 시험이 통과한 뒤 `deploy.yml`이 학교 서버에 배포합니다. 필요한 Secrets 이름은 `deploy.yml` 맨 위에 있습니다.
+- 브랜치: 기능 브랜치 → `develop`으로 PR → 모아서 `develop` → `main` PR. `main`은 `develop`에서 온 PR만 받습니다(CI의 "main은 develop에서만" 검사).
+- `main`에 머지하면 CI(`ci.yml`) 시험이 통과한 뒤 `deploy.yml`이 학교 서버에 배포합니다. 필요한 Secrets 이름은 `deploy.yml` 맨 위에 있습니다. DB 변경(Flyway V 파일)도 이때 학교 DB에 적용됩니다(지금 V41).
 - 앱은 켤 때 `GET /api/app/version?versionCode=<앱 번호>`로 새 버전이 있는지 묻습니다. 서버는 `update`를 `required`(꼭) · `optional`(나중에 가능) · `none` 중 하나로 답합니다.
 
 | 설정 | 어디서 바꾸나 | 지금 값 |
@@ -343,6 +356,8 @@ python3 scripts/review_reports.py             # 새 신고·사진 확인, --hid
 
 외부 API 사용량: `GET /api/usage`가 오늘 제미나이·카카오·ODsay 호출 수(서버 두 대 합)와 하루 한도를 보여 줍니다. `health.yml`이 30분마다 읽어 한도의 80%를 넘으면 `usage-high` 이슈를 열고, 내려가면 닫습니다. 한도는 `GEMINI_DAILY_LIMIT`(기본 1000)·`KAKAO_DAILY_LIMIT`(기본 100000)·`transit.odsay-daily-limit`(30)로 맞춥니다.
 
+요청 수 제한(`guest/RateLimitFilter`): `/api` 전체는 게스트마다 1분 120번·IP마다 1분 600번입니다. 제미나이를 부르는 비서(`/api/assistant`)와 앱 화면 AI(`/api/ai/*`)는 한도를 같이 써서 게스트마다 1분 20번·하루 300번이고, 게스트 번호가 없는 요청은 IP마다 1분 60번·하루 2,000번으로만 셉니다(같은 와이파이를 쓰는 발표장 폰들이 한 사람 몫을 나눠 쓰지 않게). 앱은 이 요청에 `X-Guest-Id`·`X-Guest-Token`을 함께 보냅니다. 답 시간 한도는 비서 7초(넘으면 이미 찾은 장소·길로 바로 답함), 앱 화면 AI 8초(넘으면 503 `AI_UNAVAILABLE`, 앱이 자기 규칙으로 답함)입니다.
+
 매일 기록 정리(새벽 4시 40분, `me/RecordCleanup`): 비서가 못 한 요청 90일, 1년 동안 안 쓴 게스트(토큰 마지막 확인 기준, "내 기록 지우기"와 같은 코드), ODsay 호출 수 30일, API 호출 수 90일이 지나면 지웁니다. 신고는 4시 30분 정리(결정 59)가 따로 합니다.
 
 DB 백업: 서버 cron이 매일 03:30 사람 기록 표, 매주 일요일 04:10 전체를 `~/safe-route/backup/`에 뜬다(`deploy/backup_db.sh`). 주 1회 노트북으로 복사(`scripts/pull_backup.sh`), 한 달에 한 번 되살려 보기(`scripts/check_backup.sh`). 자세히는 [docs/backup.md](docs/backup.md).
@@ -362,7 +377,9 @@ DB 백업: 서버 cron이 매일 03:30 사람 기록 표, 매주 일요일 04:10
 - [x] 신고 사진 차량 판단 (MobileNetV3, v6) → 차가 막은 길은 3시간만 피하기
 - [x] 앱·서버 연결 자동 검사 (매일 아침)
 - [x] 앱 업데이트 안내 창 (`GET /api/app/version`, 최신 176)
-- [ ] 인도 폭·재질로 좁은 인도 피하기 (지금은 폭을 안내에만 씀)
+- [x] 휠체어 좁은 인도(폭 1.5m 미만)·비포장·인도 없는 골목 피하기, 등산로 피하기
+- [x] 요청 수 제한·게스트 토큰, 매일 기록 정리, DB 자동 백업, Flyway로 DB 변경
+- [x] 자동 테스트 1,078개, 핵심 시험에 한글 이름·설명 주석, JaCoCo 커버리지
 - [ ] 건물 출입구·엘리베이터 위치, 경사 데이터
 - [ ] 실제 보행 약자와 함께 걷는 시험
 - [ ] 실제 폰으로 찍은 신고 사진으로 사진 분류 모델 다시 확인
